@@ -2,7 +2,7 @@
 
 A Slack-style browser workspace on top of [Multica](https://github.com/multica-ai/multica). Issues become channels, comments become messages, and members/agents become participants — all driven by real Multica REST + WebSocket contracts.
 
-> **Status:** Stage 2 — typed data + session foundation, two sign-in paths (OAuth + API key). The sign-in screen is live; the workspace/channel UI lands in Stage 3.
+> **Status:** Stage 5 — verification, documentation, and handoff complete. The first milestone is ready for human review. See `docs/testing.md` for the verification matrix, `docs/security-and-privacy.md` for the security posture, and `THIRD_PARTY_NOTICES.md` for attribution.
 
 ## Tech stack
 
@@ -27,10 +27,16 @@ pnpm run build          # production build
 pnpm run start          # serve the production build
 pnpm run lint           # ESLint
 pnpm run typecheck      # tsc --noEmit
+pnpm run test           # full vitest unit suite
+pnpm run test:e2e:smoke # offline fixture smoke (mapper round-trips + WS envelope)
 pnpm run validate:fixtures  # sanity-check docs/contracts/fixtures/ against manifest.json
 pnpm run smoke:ws       # live WebSocket handshake smoke test (Phase 0 verification)
-pnpm run verify         # fixture check + typecheck + lint + build (full Stage 1 gate)
+pnpm run verify         # fixture check + typecheck + lint + test + build (full gate)
+pnpm run verify:offline  # fixture check + typecheck + lint + smoke + build (no backend)
 ```
+
+See `docs/testing.md` for the full test matrix mapping each MVP acceptance
+criterion to a command or test.
 
 ### WebSocket smoke test
 
@@ -118,14 +124,19 @@ The config module promotes `ws://` → `wss://` automatically when `NEXT_PUBLIC_
 
 See `.env.example` for the checked-in template.
 
-## Stage 1 deliverables
+## Stage 5 deliverables
 
-- [x] Reproducible install + boot commands in this README.
-- [x] `.gitignore` covers Next.js build output, `.env*.local`, IDE files, runtime artefacts, and the entire `.multica/` tree (which holds per-run agent IDs that should never leak into git).
-- [x] `.env.example` declares every variable name the app reads — values stay out of git.
-- [x] `docs/contracts/multica-api.md` + `docs/contracts/fixtures/` freeze the verified Multica contract as the source of truth for Stages 2+.
-- [x] Next.js 16 App Router + TypeScript shell at the repository root, with a temporary landing page that proves the build.
+- [x] Offline verification loop (`verify:offline`) and fixture-backed smoke suite (`test/fixtures-smoke.test.ts`).
+- [x] Test matrix mapping each MVP acceptance criterion to a command/test (`docs/testing.md`).
+- [x] Resilience coverage for signed-out, 401, 403 forbidden, malformed data, offline API, and WebSocket outage/reconnect paths.
+- [x] Security and privacy documentation: workspace isolation, auth storage, content rendering, API-key threat model, accessibility (`docs/security-and-privacy.md`).
+- [x] Buzz/Multica attribution and independent-recreation notice (`THIRD_PARTY_NOTICES.md`).
+- [x] `useSession` switched to `useSyncExternalStore` to clear the React 19 `set-state-in-effect` lint rule and keep the SSR/hydration frame consistent.
+- [x] Full `pnpm run verify` passes (typecheck, lint, tests, build).
 
-## Next stage
+## Earlier stages
 
-Stage 2 — typed data + session foundation with OAuth and API-key sign-in paths behaving as one downstream session. Gate: both auth paths reach the same authenticated workspace state, and tests prove API keys never appear in logs, errors, query caches, or telemetry.
+- [x] Stage 1 — reproducible baseline, contract freeze, Next.js shell.
+- [x] Stage 2 — typed data + session foundation, two sign-in paths (OAuth + API key).
+- [x] Stage 3 — Buzz-derived workspace vertical slice (sidebar, channels, messages, composer, right panel).
+- [x] Stage 4 — realtime and resilience (WebSocket manager, query updaters, connection indicator).

@@ -14,9 +14,11 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:e2e:smoke": "vitest run test/fixtures-smoke.test.ts",
     "validate:fixtures": "node scripts/validate-fixtures.mjs",
     "smoke:ws": "node scripts/ws-smoke.mjs",
-    "verify": "pnpm run validate:fixtures && pnpm run typecheck && pnpm run lint && pnpm run test && pnpm run build"
+    "verify": "pnpm run validate:fixtures && pnpm run typecheck && pnpm run lint && pnpm run test && pnpm run build",
+    "verify:offline": "pnpm run validate:fixtures && pnpm run typecheck && pnpm run lint && pnpm run test:e2e:smoke && pnpm run build"
   },
   "dependencies": {
     "@tanstack/react-query": "5.62.16",

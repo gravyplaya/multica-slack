@@ -347,4 +347,67 @@ describe("MulticaClient.requestJson", () => {
     expect(call.headers["cookie"]).toBeUndefined();
     expect(call.headers["idempotency-key"]).toBe("abc-123");
   });
+
+  // -----------------------------------------------------------------
+  // Stage 5 resilience coverage (TAV-37 Task 5.1)
+  // -----------------------------------------------------------------
+  // The contract gate requires real recorded results for the signed-out,
+  // expired/forbidden, malformed-data, and offline paths. The 401 path
+  // is covered above; these cases close the remaining gaps.
+  // -----------------------------------------------------------------
+
+  it("classifies a 403 response as kind: 'forbidden' without leaking the body", async () => {
+    const session = makeSession();
+    const { fetch } = makeFetchMock([
+      {
+        status: 403,
+        body: { error: `Forbidden for ${PAT}` },
+        headers: { "X-Request-Id": "req-403" },
+      },
+    ]);
+    const client = new MulticaClient({ session, fetchImpl: fetch });
+    await expect(client.getCurrentUser()).rejects.toMatchObject({
+      name: "MulticaApiError",
+      status: 403,
+      kind: "forbidden",
+      requestId: "req-403",
+    });
+    try {
+      await client.getCurrentUser();
+    } catch (err) {
+      const e = err as MulticaApiError;
+      expect(e.message).not.toContain(PAT);
+      expect(e.toString()).not.toContain(PAT);
+    }
+  });
+
+  it("surfaces a malformed JSON 2xx body as a network/parse error, not a silent success", async () => {
+    const session = makeSession();
+    const fetchImpl = vi.fn(async () => {
+      // A truncated/garbage body must not be parsed as `{}`.
+      return new Response("{\n  \"id\": \"trun", {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }) as unknown as typeof fetch;
+    const client = new MulticaClient({ session, fetchImpl });
+    // The exact error class depends on how the parser surfaces it; the
+    // contract is that we never return a half-parsed object and never
+    // swallow it as a 200-OK.
+    await expect(client.getCurrentUser()).rejects.toThrow();
+  });
+
+  it("offline API (DNS / TCP failure) surfaces as MulticaNetworkError, not a crash", async () => {
+    const session = makeSession();
+    const fetchImpl = vi.fn(async () => {
+      // `TypeError("Failed to fetch")` is what browsers surface for a
+      // network-layer failure (DNS, connection refused, CORS block).
+      throw new TypeError("Failed to fetch");
+    }) as unknown as typeof fetch;
+    const client = new MulticaClient({ session, fetchImpl });
+    await expect(client.listIssues()).rejects.toBeInstanceOf(MulticaNetworkError);
+    await expect(client.getIssue("i-1")).rejects.toBeInstanceOf(
+      MulticaNetworkError,
+    );
+  });
 });
