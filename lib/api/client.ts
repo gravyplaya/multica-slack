@@ -43,6 +43,7 @@ import type {
   WireComment,
   WireError,
   WireIssue,
+  WireIssueListEnvelope,
   WireReaction,
   WireUser,
   WireWorkspace,
@@ -237,11 +238,18 @@ export class MulticaClient {
   // ---------------------------------------------------------------------
 
   async listIssues(options: RequestOptions = {}): Promise<WireIssue[]> {
-    return this.requestJson<WireIssue[]>({
+    const body = await this.requestJson<WireIssue[] | WireIssueListEnvelope>({
       method: "GET",
       path: "/api/issues/",
       ...options,
     });
+    // The Multica backend wraps the issue list in a `{ issues, total }`
+    // pagination envelope (see handler/issue.go `ListIssues`), unlike the
+    // workspaces / agents / comments / members endpoints which return bare
+    // arrays. Unwrap here so callers always receive a flat `WireIssue[]`.
+    if (Array.isArray(body)) return body;
+    if (body && Array.isArray(body.issues)) return body.issues;
+    return [];
   }
 
   async getIssue(issueId: string, options: RequestOptions = {}): Promise<WireIssue> {

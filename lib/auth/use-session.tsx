@@ -23,8 +23,7 @@
 import {
   createContext,
   useContext,
-  useEffect,
-  useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 
@@ -46,21 +45,31 @@ export function useSessionStore(): SessionStore {
 
 /**
  * Reactive subscription to the session. The returned value is the
- * current `SessionState` or `null` when signed out. Re-renders on
- * every change so call sites stay simple; components that need
- * fine-grained slicing can read individual fields directly.
+ * current `SessionState` or `null` when signed out.
  *
- * Implementation note: the lazy `useState` initializer captures the
- * current value at first render, and the effect's `store.subscribe`
- * callback picks up every subsequent change. The subscriber invokes
- * `setSession` from outside React's render path, which is the
- * recommended pattern for external state subscriptions.
+ * Implemented with `useSyncExternalStore` so React owns the
+ * subscription lifecycle: the store is read on every render through
+ * `getSnapshot`, the `subscribe` callback registers/unregisters the
+ * store listener, and `getServerSnapshot` returns `null` on the
+ * server (and during the first client hydration pass) so the SSR
+ * frame and the first client frame agree. This avoids the React 19
+ * `set-state-in-effect` lint rule and the hydration mismatch that a
+ * `store.get()` inside a `useEffect` would cause: `BrowserSessionStore`
+ * reads `localStorage` in its constructor, so the client's first paint
+ * can otherwise return a persisted session the server never had.
  */
+const SESSION_SERVER_SNAPSHOT = (): SessionState | null => null;
+
 export function useSession(): SessionState | null {
   const store = useSessionStore();
-  const [session, setSession] = useState<SessionState | null>(() => store.get());
-  useEffect(() => store.subscribe((next) => setSession(next)), [store]);
-  return session;
+  return useSyncExternalStore(
+    // `useSyncExternalStore` passes React a no-arg `onStoreChange`; the
+    // store's listener happens to forward the new value, which React
+    // ignores — the snapshot is re-read via `getSnapshot` below.
+    (onStoreChange) => store.subscribe(() => onStoreChange()),
+    () => store.get(),
+    SESSION_SERVER_SNAPSHOT,
+  );
 }
 
 /**

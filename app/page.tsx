@@ -9,11 +9,9 @@
  *
  * The page is a client component because the SessionStore is
  * browser-side. Server rendering of the page itself is still safe
- * because both SignInPage and AuthenticatedShell handle the
- * pre-hydration state (they read `useSession()` and the `useEffect`
- * inside `use-session` resolves to `null` on the server).
- *
- * Stage 3 will replace this gate with the real workspace shell.
+ * because `useSession()` uses `useSyncExternalStore` with a server
+ * snapshot of `null`, so SSR and the first client hydration frame
+ * both render the sign-in page before the browser-side store is read.
  */
 
 import { AuthenticatedShell } from "../components/auth/AuthenticatedShell";

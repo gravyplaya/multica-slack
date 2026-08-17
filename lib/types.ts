@@ -102,6 +102,17 @@ export interface WireWorkspace {
 // Issues
 // ---------------------------------------------------------------------------
 
+/**
+ * `GET /api/issues/` returns this pagination envelope (see
+ * `handler/issue.go` `ListIssues`), unlike the workspaces / agents /
+ * comments / members endpoints which return bare arrays. The client
+ * unwraps it in `listIssues` so the rest of the app sees a flat array.
+ */
+export interface WireIssueListEnvelope {
+  issues: WireIssue[];
+  total: number;
+}
+
 export interface WireIssue {
   id: Uuid;
   workspace_id: Uuid;

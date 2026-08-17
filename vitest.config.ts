@@ -18,6 +18,7 @@ export default defineConfig({
       "lib/**/*.test.tsx",
       "components/**/*.test.ts",
       "components/**/*.test.tsx",
+      "test/**/*.test.ts",
     ],
     exclude: ["node_modules", ".next", "dist"],
     globals: false,
